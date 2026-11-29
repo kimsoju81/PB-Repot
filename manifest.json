@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Polis Bantuan - Sistem Dokumen & Laporan",
   "short_name": "PBreport",
-  "description": "Aplikasi pengurusan rekod dan dokumen rasmi Polis Bantuan merangkumi Buku Poket Polima, Laporan Formal, Repot Polis Bantuan, Buku Station Diary dan Perpustakaan Rujukan.",
+  "description": "Aplikasi PWA pengurusan rekod dan dokumen rasmi Polis Bantuan merangkumi Buku Poket Polima, Laporan Formal, Repot Polis Bantuan, Buku Station Diary, Perpustakaan Rujukan, serta Arkib Dokumen dengan sandaran tempatan dan Google Drive (.json).",
   "lang": "ms-MY",
   "dir": "ltr",
   "start_url": "/",
@@ -43,16 +43,31 @@
   "related_applications": [
     {
       "platform": "webapp",
-      "url": "https://ais-pre-2dx6byvtrimhh4xn4jfsys-91300137923.asia-southeast1.run.app/manifest.json",
+      "url": "https://pbrepot.ai.studio/manifest.json",
       "id": "my.pb.pbreport"
+    },
+    {
+      "platform": "webapp",
+      "url": "https://ais-pre-6x3uoezlubhw7mv6i344z7-771945971971.asia-east1.run.app/manifest.json",
+      "id": "my.pb.pbreport.preview"
     }
   ],
   "scope_extensions": [
     {
-      "origin": "https://ais-pre-2dx6byvtrimhh4xn4jfsys-91300137923.asia-southeast1.run.app"
+      "type": "origin",
+      "origin": "https://pbrepot.ai.studio"
     },
     {
-      "origin": "https://ais-dev-2dx6byvtrimhh4xn4jfsys-91300137923.asia-southeast1.run.app"
+      "type": "origin",
+      "origin": "https://pejabat.org"
+    },
+    {
+      "type": "origin",
+      "origin": "https://ais-pre-6x3uoezlubhw7mv6i344z7-771945971971.asia-east1.run.app"
+    },
+    {
+      "type": "origin",
+      "origin": "https://ais-dev-6x3uoezlubhw7mv6i344z7-771945971971.asia-east1.run.app"
     }
   ],
   "launch_handler": {
@@ -106,7 +121,7 @@
       "sizes": "720x1280",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Buku Poket Polima A6 & Arkib Dokumen"
+      "label": "Buku Poket Polima A6 & Arkib Sandaran Google Drive (.json)"
     },
     {
       "src": "/screenshots/desktop-dashboard.png",
@@ -125,6 +140,7 @@
   ],
   "file_handlers": [
     {
+      "name": "Fail Sandaran PBreport (.json)",
       "action": "/?action=open-backup",
       "accept": {
         "application/json": [
@@ -225,6 +241,19 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Arkib & Sandaran",
+      "short_name": "Arkib",
+      "description": "Buka Arkib Dokumen serta sandaran tempatan & Google Drive (.json)",
+      "url": "/?module=library",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ],
   "widgets": [
@@ -251,6 +280,7 @@
         }
       ],
       "auth": false,
+      "multiple": false,
       "update": 3600
     }
   ]
