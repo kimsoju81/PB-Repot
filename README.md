@@ -1,133 +1,83 @@
-# PB Repot — Sistem Dokumen & Laporan Polis Bantuan
+# PB Repot (PBreport) — Sistem Dokumen & Laporan Polis Bantuan
 
-Aplikasi web progresif (**PWA**) untuk pengurusan rekod, penyediaan dokumen rasmi, dan rujukan operasi harian **Polis Bantuan** di Malaysia. Dibina menggunakan React 19, TypeScript, Tailwind CSS v4, Vite 8, dan pelayan Express.
+Aplikasi Web Progresif (PWA) pengurusan rekod, borang rasmi, dan rujukan untuk anggota Polis Bantuan yang merangkumi empat modul utama, arkib dokumen dengan sandaran tempatan & Google Drive (`.json`), eksport DOCX/cetakan, serta sokongan pemasangan penuh pada peranti mudah alih, desktop, dan ChromeOS.
+
+## Modul Utama
+
+1. **Buku Poket Polima** — Catatan tugas harian berserta watermark rasmi dan cetakan ISO A6.
+2. **Laporan Formal** — Penyediaan surat rasmi insiden & laporan dalaman format A4.
+3. **Repot Polis Bantuan** — Borang Repot Polis Bantuan format rasmi PDRM bersaiz A4.
+4. **Buku Station Diary** — Catatan Perharian Balai (POL. 40 / PTKPN) dengan susunan melintang.
+5. **Arkib & Perpustakaan Rujukan** — Penyimpanan rekod tempatan (`localStorage`), sandaran & pemulihan Google Drive (`.json`) dengan semakan integriti SHA-256, pratonton cetak, muat turun DOCX universal, dan koleksi buku rujukan undang-undang serta PTKPN.
+6. **Direktori Pejabat** — Akses pantas ke [Direktori Pejabat (`https://pejabat.org/`)](https://pejabat.org/) terus dari menu utama.
 
 ---
 
-## Ciri & Modul Utama
+## Kemaskini Terkini (29 November 2026)
 
-1. **Buku Poket Polima (A6)**
-   - Catatan tugasan harian dan rondaan mengikut format buku poket rasmi berserta pengiraan jam bertugas.
-   - Sokongan mod nota pantas (*note taking*) dan penjimatan terus ke arkib tempatan.
+### 1. Sandaran & Pemulihan Google Drive (`.json`) dalam Modul Arkib
+- **Log Masuk Google Pilihan (`src/services/googleAuthService.ts`)**: Menyokong sesi Google Login tanpa menjejaskan kegunaan luar talian. Skop Google Drive (`https://www.googleapis.com/auth/drive.file`) hanya diminta apabila diperlukan dan token akses disimpan dalam memori sahaja (*in-memory*).
+- **Eksport ke Peranti & Google Drive (`src/services/googleDriveService.ts`, `src/components/LibraryModal.tsx`)**: Apabila pengguna log masuk dengan Google dan mempunyai sambungan internet, butang **Eksport ke Peranti** menawarkan pilihan untuk menyimpan fail sandaran `.json` terus ke folder `PBreport Sandaran` di Google Drive pengguna (Google Drive sahaja, Kedua-duanya, atau Peranti sahaja) tanpa sebarang kata laluan tambahan atau ID Profil Sandaran.
+- **Pulih dari Google Drive & Semakan Integriti (`src/services/storageService.ts`)**: Pengguna boleh memilih dan mengimport fail sandaran `.json` terus daripada Google Drive dengan pengesahan struktur JSON dan `checksum` integriti SHA-256 (format sandaran `v1.3`) serta pengesahan pengguna sebelum menulis ganti data tempatan.
+- **Mod Luar Talian Dikekalkan**: Apabila pengguna tidak log masuk Google atau berada di luar talian, semua fungsi eksport dan import `.json` tempatan (`localStorage`) kekal berjalan lancar tanpa ralat.
 
-2. **Laporan Formal (A4)**
-   - Penyediaan laporan eksekutif formal termasuk sokongan penjanaan/penstrukturan laporan automatik melalui pelayan (`/api/generate-report` menggunakan Gemini API).
-   - Pra-tonton cetakan A4 berformat rasmi dengan logo dan tera air agensi tersuai.
+### 2. Keserasian Pelayan Pratonton & Pembetulan HMR (`server.ts`)
+- Menyahaktifkan sambungan WebSocket HMR Vite secara automatik apabila dijalankan di persekitaran Cloud Run (`DISABLE_HMR`, `K_SERVICE`, atau `APP_URL` `.run.app`) bagi mengelakkan ralat `WebSocket closed without opened`.
 
-3. **Repot Polis Bantuan (A4)**
-   - Borang penyediaan repot Polis Bantuan mengikut susun atur rasmi dengan sokongan tandatangan, maklumat pengadu/pegawai, dan eksport terus ke fail Microsoft Word (`.docx`) serta cetakan PDF/A4.
-
-4. **Buku Station Diary (POL. 40)**
-   - Rekod Perharian Balai mengikut format buku daftar harian balai Polis Bantuan.
-
-5. **Arkib & Perpustakaan Rujukan**
-   - **Arkib Dokumen**: Simpanan tempatan, carian, sandaran, serta import/eksport fail JSON.
-   - **Perpustakaan Rujukan**: Himpunan bahan rujukan perundangan dan operasi Polis Bantuan termasuk Akta Polis 1967 (Akta 344), Kanun Keseksaan (Akta 574), Kanun Tatacara Jenayah (Akta 593), Akta Perhimpunan Aman (Akta 736), PTKPN H602 & PTKPN Wajib Tahu, APJ & Pendaftaran Negara, Senjata Berjadual (T-Baton), Kawad Kaki PDRM, Garis Panduan Pakaian Seragam, Panduan Penugasan MAPA, Undang-undang Am Malaysia, serta Buku Lagu.
-
-6. **Tetapan Agensi, Profil & Kebolehcapaian**
-   - Pengurusan profil pegawai, pilihan agensi/logo/tera air tersuai, penskalaan saiz teks global (`Normal` hingga `+4`), dan tetapan aturan aplikasi.
+### 3. Kemaskini Manifest PWA & Pautan Domain
+- Mengemas kini `public/manifest.json` dan `public/.well-known/web-app-origin-association` dengan domain pratonton Cloud Run terkini bagi `scope_extensions` dan `related_applications`, label pengendali fail `.json`, serta pintasan terus **Arkib & Sandaran** (`/?module=library`).
 
 ---
 
 ## Keupayaan Progressive Web App (PWA)
 
-Aplikasi ini menyokong pemasangan penuh sebagai PWA merentas desktop dan peranti mudah alih melalui `public/manifest.json` dan Service Worker (`src/sw.ts` via `vite-plugin-pwa`):
+PBreport dibina sebagai PWA lengkap menggunakan `vite-plugin-pwa` (strategi `injectManifest` dengan `src/sw.ts`) dan fail `public/manifest.json` yang dipautkan terus di dalam `<head>` (`index.html`).
 
-- **Butang Pasang Aplikasi**: Butang **"Pasang Aplikasi"** pada papan pemuka utama dan tab Aturan dalam Tetapan (menyokong `beforeinstallprompt` pada Chromium/Android dan panduan pemasangan Safari iOS).
-- **Sokongan Luar Talian (*Offline*)**: Cache aset teras dan sumber aplikasi supaya modul serta arkib kekal boleh diakses tanpa sambungan internet.
-- **Paparan & Integrasi OS**:
-  - `display_override` menyokong mod `tabbed` (`tab_strip`), `window-controls-overlay`, `standalone`, dan `minimal-ui`.
-  - `edge_side_panel`, `launch_handler` (`focus-existing`), `scope_extensions`, `related_applications`, dan `iarc_rating_id`.
-  - `screenshots` (paparan mudah alih `narrow`, desktop `wide`, dan pratonton widget).
-- **Pintasan & Pengendali (*Handlers*)**:
-  - `shortcuts` terus ke modul Polima, Laporan Formal, Repot Polis Bantuan, dan Station Diary.
-  - `note_taking` untuk catatan pantas Buku Poket Polima.
-  - `file_handlers` untuk membuka fail sandaran `.json` dan nota `.txt`.
-  - `protocol_handlers` menggunakan skema `web+pbreport://`.
-  - `share_target` untuk menerima teks atau pautan yang dikongsi daripada aplikasi lain ke dalam Arkib Polima.
-- **Widget, Penyegerakan Latar Belakang & Notifikasi**:
-  - `widgets` menggunakan templat Adaptive Card (`/widgets/pbreport-template.json` dan `/widgets/pbreport-data.json`).
-  - **Background Sync API** (`pbreport-sync-records`) dan **Periodic Sync API** (`pbreport-periodic-refresh`).
-  - **Web Push Notifications API** untuk pemberitahuan status penyegerakan dan peringatan.
+### 1. Pemasangan Aplikasi (`Pasang Aplikasi`)
+- Butang **Pasang Aplikasi** (`#001F3F`) di halaman utama dan modal Tetapan bersambung terus dengan event pelayar `beforeinstallprompt` (`deferredPrompt.prompt()`).
+- Menyembunyikan butang secara automatik apabila aplikasi sudah dipasang atau dijalankan dalam mod `standalone` / `tabbed`.
+- Menyediakan modal panduan pemasangan manual (**Menu ⋮ > Pasang aplikasi / Tambah ke skrin utama** atau **Kongsi > Tambah ke Skrin Utama** bagi iOS Safari) untuk pelayar yang tidak mencetuskan `beforeinstallprompt` secara automatik termasuk **ChromeOS**.
 
----
+### 2. Ahli Web App Manifest (`public/manifest.json`)
+- **`display` & `display_override` (`tabbed`)**: Menyokong mod `standalone` sebagai lalai serta mod berbilang tab (`tabbed`, `window-controls-overlay`, `minimal-ui`) bersama konfigurasi `tab_strip` (`home_tab` & `new_tab_button`).
+- **`icons`**: Ikon PNG sah `192x192`, `512x512` (`any`), `512x512` (`maskable` dengan zon selamat), `apple-touch-icon.png` (`180x180`), serta `icon.svg`.
+- **`screenshots`**: 4 tangkapan skrin rasmi untuk paparan mudah alih (`narrow`: `720x1280`) dan desktop (`wide`: `1280x720`) bagi paparan gedung aplikasi dan dialog pemasangan kaya.
+- **`scope_extensions`**: Memperluaskan skop aplikasi merangkumi `pbrepot.ai.studio`, `pejabat.org`, dan domain aplikasi Cloud Run aktif (disokong oleh `public/.well-known/web-app-origin-association`).
+- **`related_applications`**: Memetakan rujukan aplikasi web berkaitan (`prefer_related_applications: false`).
+- **`iarc_rating_id`**: Kod pensijilan penarafan umur International Age Rating Coalition (IARC).
+- **`file_handlers`**: Membolehkan PWA dipasang membuka fail sandaran `.json` (`application/json`) dan nota `.txt` (`text/plain`) terus melalui `window.launchQueue`.
+- **`launch_handler`**: Menggunakan `client_mode: ["focus-existing", "auto"]` untuk memfokus tetingkap aplikasi sedia ada tanpa membuka salinan berganda.
+- **`protocol_handlers`**: Mendaftarkan skim protokol tersuai `web+pbreport://` untuk pautan terus ke modul (`/?protocol=%s`).
+- **`share_target`**: Membolehkan aplikasi menerima teks, tajuk, dan pautan yang dikongsi daripada aplikasi lain terus ke Buku Poket Polima (`/?action=share-target`).
+- **`widgets`**: Kad adaptif Windows (`pbreport-summary`) dengan templat `public/widgets/pbreport-template.json` dan data `public/widgets/pbreport-data.json` yang dikemas kini melalui Service Worker.
+- **`edge_side_panel`**: Menyokong paparan panel sisi Microsoft Edge (`preferred_width: 400`).
+- **`note_taking`**: Mengenal pasti PBreport sebagai aplikasi catatan pantas (`new_note_url: "/?module=polima&action=new-note"`).
+- **`shortcuts`**: Pintasan pantas terus ke Buku Poket Polima, Laporan Formal, Repot Polis Bantuan, Buku Station Diary, dan Arkib & Sandaran.
 
-## Teknologi Yang Digunakan
-
-- **Bahagian Hadapan (*Frontend*)**: React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide React, Motion
-- **Dokumen**: `docx` (penjanaan fail `.docx` serta muat turun HTTP sejagat untuk pelayar mudah alih/WebView)
-- **PWA**: `vite-plugin-pwa` (strategi `injectManifest` dengan `src/sw.ts`)
-- **Bahagian Pelayan (*Backend*)**: Node.js, Express, `tsx`, `@google/genai`, Firebase SDK
-
----
-
-## Struktur Utama Projek
-
-```text
-├── public/
-│   ├── .well-known/
-│   │   └── web-app-origin-association
-│   ├── screenshots/              # Tangkapan skrin PWA & widget
-│   ├── widgets/                  # Templat & data widget Adaptive Card
-│   ├── manifest.json             # Konfigurasi lengkap PWA
-│   ├── icon.svg / pwa-*.png      # Ikon aplikasi & maskable
-│   └── favicon.ico
-├── src/
-│   ├── components/               # Komponen UI & modul dokumen
-│   ├── data/                     # Data rujukan undang-undang, PTKPN & agensi
-│   ├── hooks/
-│   │   └── usePWAInstall.ts      # Hook pemasangan PWA & status luar talian
-│   ├── services/
-│   │   ├── docxService.ts        # Pembina dokumen Microsoft Word (.docx)
-│   │   ├── pwaService.ts         # Service Worker, Background/Periodic Sync & Notifikasi
-│   │   └── storageService.ts     # Simpanan tempatan & import/eksport JSON
-│   ├── sw.ts                     # Service Worker tersuai (cache, sync, push, widget)
-│   ├── App.tsx                   # Penghalaan modul & pengendalian parameter pelancaran PWA
-│   └── main.tsx
-├── server.ts                     # Pelayan Express + middleware Vite & API pelayan
-├── vite.config.ts                # Konfigurasi Vite & VitePWA
-├── metadata.json                 # Metadata aplikasi
-└── package.json
-```
+### 3. Keupayaan Service Worker (`src/sw.ts` & `src/services/pwaService.ts`)
+- **Sokongan Luar Talian (Offline Caching)**: Pra-cache aset teras serta strategi *network-first* untuk navigasi & API dan *stale-while-revalidate* untuk aset statik.
+- **Background Sync API (`sync`)**: Menangguhkan penyegerakan rekod (`pbreport-sync-records`) dan melaksanakannya secara automatik sebaik sahaja sambungan internet kembali stabil.
+- **Periodic Background Sync API (`periodicsync`)**: Mengemas kini cache manifest, data widget, dan status sandaran secara berkala di latar belakang (`pbreport-periodic-refresh`).
+- **Web Push Notifications API (`push` & `notificationclick`)**: Menyokong notifikasi pop-up sistem walaupun aplikasi tidak dibuka di hadapan.
+- **Adaptive Card Widgets API (`widgetinstall`, `widgetresume`, `widgetclick`)**: Mengemas kini kad ringkasan rekod Windows secara langsung.
 
 ---
 
-## Pemasangan & Cara Menjalankan
+## Pembangunan & Binaan
 
-### 1. Pasang Kebergantungan
 ```bash
+# Pasang kebergantungan
 npm install
-```
 
-### 2. Konfigurasi Pemboleh Ubah Persekitaran
-Salin `.env.example` kepada `.env` dan tetapkan nilai yang diperlukan:
-```env
-GEMINI_API_KEY="MASUKKAN_KUNCI_API_GEMINI_ANDA"
-APP_URL="http://localhost:3000"
-```
-
-### 3. Jalankan Mod Pembangunan
-```bash
+# Jalankan pelayan pembangunan (port 3000)
 npm run dev
+
+# Semak jenis TypeScript
+npm run lint
+
+# Bina versi produksi (termasuk Service Worker & PWA bundle)
+npm run build
+
+# Jalankan pelayan produksi
+npm start
 ```
-Pelayan berjalan di `http://localhost:3000`.
-
-### 4. Binaan & Pengeluaran
-```bash
-npm run lint    # Semakan jenis TypeScript (tsc --noEmit)
-npm run build   # Bina aset statik pengeluaran ke direktori dist/
-npm start       # Jalankan pelayan Express dalam mod aplikasi penuh
-```
-
----
-
-## Laluan API Pelayan (`server.ts`)
-
-| Laluan | Kaedah | Fungsi |
-| :--- | :--- | :--- |
-| `/api/generate-report` | `POST` | Menyusun input/nota rondaan kepada Format Laporan Ringkas Eksekutif menggunakan Gemini API. |
-| `/api/export-docx` | `POST` | Menyimpan penimbal fail `.docx` sementara dan memulangkan pautan muat turun universal. |
-| `/api/export-docx/:token/:filename?` | `GET` | Memuat turun fail `.docx` menggunakan token sementara (serasi Android WebView/DownloadManager). |
-| `/api/export-docx-direct` | `POST` | Muat turun terus fail `.docx` daripada kandungan Base64. |
-| `/api/pwa/sync` | `POST` | Titik akhir penyegerakan latar belakang Service Worker. |
-| `/.well-known/web-app-origin-association` | `GET` | Pengesahan kaitan domain PWA (`application/json`). |
