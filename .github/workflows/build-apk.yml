@@ -46,13 +46,26 @@ jobs:
           echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: Jana Keystore Tandatangan APK PB-Repot
+        env:
+          SECRET_PASS: ${{ secrets.PBREPOT_KEYSTORE_PASSWORD }}
+          SECRET_KEYSTORE: ${{ secrets.PBREPOT_KEYSTORE_BASE64 }}
         run: |
           set -e
-          KEYSTORE_PASS="${{ secrets.PBREPOT_KEYSTORE_PASSWORD || 'pbrepot123' }}"
-          if [ -n "${{ secrets.PBREPOT_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.PBREPOT_KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/pbrepot-android.keystore"
+          KEYSTORE_PASS="${SECRET_PASS:-$(openssl rand -hex 16)}"
+          echo "::add-mask::$KEYSTORE_PASS"
+
+          if [ -n "$SECRET_KEYSTORE" ]; then
+            echo "$SECRET_KEYSTORE" | base64 -d > "$GITHUB_WORKSPACE/pbrepot-android.keystore"
           else
-            keytool -genkeypair -v -keystore "$GITHUB_WORKSPACE/pbrepot-android.keystore" -alias pbrepotkey -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" -dname "CN=PB-Repot, OU=Polis Bantuan, O=PB-Repot, L=Melaka, ST=Melaka, C=MY"
+            keytool -genkeypair -noprompt \
+              -keystore "$GITHUB_WORKSPACE/pbrepot-android.keystore" \
+              -alias pbrepotkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KEYSTORE_PASS" \
+              -keypass "$KEYSTORE_PASS" \
+              -dname "CN=PB-Repot, OU=Polis Bantuan, O=PB-Repot, L=Melaka, ST=Melaka, C=MY"
           fi
           echo "KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
 
@@ -67,8 +80,66 @@ jobs:
           export ANDROID_HOME="$HOME/android-sdk"
           printf "sdk.dir=%s\n" "$ANDROID_HOME" > local.properties
           printf "rootProject.name = 'PBRepotApp'\ninclude ':app'\n" > settings.gradle
-          printf "buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath 'com.android.tools.build:gradle:8.1.4'\n    }\n}\n\nallprojects {\n    repositories {\n        google()\n        mavenCentral()\n    }\n}\n" > build.gradle
-          printf "plugins {\n    id 'com.android.application'\n}\n\nandroid {\n    namespace 'org.pbrepot.app'\n    compileSdk 34\n\n    defaultConfig {\n        applicationId \"org.pbrepot.app\"\n        minSdk 21\n        targetSdk 34\n        versionCode 1\n        versionName \"1.0.0\"\n    }\n\n    signingConfigs {\n        release {\n            storeFile file(\"%s/pbrepot-android.keystore\")\n            storePassword \"%s\"\n            keyAlias \"pbrepotkey\"\n            keyPassword \"%s\"\n        }\n    }\n\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled false\n        }\n    }\n\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n}\n" "$GITHUB_WORKSPACE" "$KEYSTORE_PASS" "$KEYSTORE_PASS" > app/build.gradle
+
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.1.4'
+              }
+          }
+
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'org.pbrepot.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "org.pbrepot.app"
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0.0"
+              }
+
+              signingConfigs {
+                  release {
+                      storeFile file("${System.getenv('GITHUB_WORKSPACE')}/pbrepot-android.keystore")
+                      storePassword System.getenv('KEYSTORE_PASS')
+                      keyAlias "pbrepotkey"
+                      keyPassword System.getenv('KEYSTORE_PASS')
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
           printf "<resources>\n    <string name=\"app_name\">PB-Repot</string>\n</resources>\n" > app/src/main/res/values/strings.xml
 
           # Gunakan fail Kanvas_Lukis.png sedia ada untuk semua saiz ikon mipmap
@@ -94,8 +165,60 @@ jobs:
             cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
           done
 
-          printf "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />\n    <application\n        android:allowBackup=\"true\"\n        android:icon=\"@mipmap/ic_launcher\"\n        android:roundIcon=\"@mipmap/ic_launcher_round\"\n        android:label=\"@string/app_name\"\n        android:supportsRtl=\"true\"\n        android:usesCleartextTraffic=\"true\"\n        android:theme=\"@android:style/Theme.DeviceDefault.Light.NoActionBar\">\n        <activity android:name=\".MainActivity\" android:exported=\"true\" android:configChanges=\"orientation|screenSize|keyboardHidden\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n    </application>\n</manifest>\n" > app/src/main/AndroidManifest.xml
-          printf "package org.pbrepot.app;\n\nimport android.app.Activity;\nimport android.graphics.Color;\nimport android.os.Bundle;\nimport android.webkit.WebChromeClient;\nimport android.webkit.WebSettings;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\n\npublic class MainActivity extends Activity {\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        WebView webView = new WebView(this);\n        webView.setBackgroundColor(Color.WHITE);\n        WebSettings settings = webView.getSettings();\n        settings.setJavaScriptEnabled(true);\n        settings.setDomStorageEnabled(true);\n        settings.setDatabaseEnabled(true);\n        settings.setLoadWithOverviewMode(true);\n        settings.setUseWideViewPort(true);\n        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);\n        webView.setWebChromeClient(new WebChromeClient());\n        webView.setWebViewClient(new WebViewClient());\n        setContentView(webView);\n        webView.loadUrl(\"https://pbreport.ai.studio/\");\n    }\n}\n" > app/src/main/java/org/pbrepot/app/MainActivity.java
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/org/pbrepot/app/MainActivity.java
+          package org.pbrepot.app;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  webView.setBackgroundColor(Color.WHITE);
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
+                  settings.setLoadWithOverviewMode(true);
+                  settings.setUseWideViewPort(true);
+                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.setWebViewClient(new WebViewClient());
+                  setContentView(webView);
+                  webView.loadUrl("https://pbreport.ai.studio/");
+              }
+          }
+          EOF
+
           rm -rf /opt/gradle/gradle-8.4 gradle.zip
           mkdir -p /opt/gradle
           curl -fsSL https://services.gradle.org/distributions/gradle-8.4-bin.zip -o gradle.zip
