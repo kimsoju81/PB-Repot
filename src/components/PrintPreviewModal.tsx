@@ -10,12 +10,14 @@ import {
   Loader2,
   AlertCircle,
   ExternalLink,
+  FolderDown,
 } from 'lucide-react';
 import {
   canShareDocxFiles,
   DocxPreparedResult,
   shareDocxBlob,
 } from '../services/docxService';
+import { saveBlobToPermittedFolder } from '../services/deviceFolderService';
 
 interface PrintPreviewModalProps {
   isOpen: boolean;
@@ -107,6 +109,29 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
     } catch {
       setIsGenerating(false);
       setErrorMsg('Perkongsian fail tidak disokong pada pelayar ini.');
+    }
+  };
+
+  const handleSaveToFolder = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      let target = preparedDocx;
+      if (!target) {
+        setIsGenerating(true);
+        target = await onDownloadDocx();
+        setPreparedDocx(target);
+        setIsGenerating(false);
+      }
+      const saved = await saveBlobToPermittedFolder(target.blob, target.filename, true);
+      if (saved.ok) {
+        setStatusMsg(saved.message);
+      } else {
+        setErrorMsg(saved.message);
+      }
+    } catch {
+      setIsGenerating(false);
+      setErrorMsg('Gagal menyimpan dokumen terus ke folder peranti.');
     }
   };
 
@@ -204,6 +229,17 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             >
               <Printer className="w-4 h-4" />
               <span>Cetak Terus / PDF</span>
+            </button>
+
+            {/* Save directly into permitted device folder */}
+            <button
+              type="button"
+              onClick={handleSaveToFolder}
+              disabled={isGenerating}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-blue-50 disabled:opacity-60 text-[#001B3A] border-2 border-[#001B3A]/40 font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <FolderDown className="w-4 h-4 text-[#001B3A]" />
+              <span>Simpan ke Folder</span>
             </button>
 
             {/* Optional Share for Mobile/APK/PWA */}

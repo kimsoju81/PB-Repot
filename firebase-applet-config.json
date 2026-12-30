@@ -3,6 +3,7 @@
   "appId": "1:422763815181:web:2bb96092b2edb1b52b9044",
   "apiKey": "AIzaSyDnByHoYEnPVeonTjEij5wceVq-mD2zvxE",
   "authDomain": "moonlit-reality-t53bd.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-pbrepot-904e7842-3ccd-4707-bbea-84b93ef49165",
   "storageBucket": "moonlit-reality-t53bd.firebasestorage.app",
   "messagingSenderId": "422763815181",
   "measurementId": "",

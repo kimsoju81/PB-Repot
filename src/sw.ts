@@ -33,7 +33,7 @@ interface WidgetEvent extends ExtendableEvent {
   readonly action?: string;
 }
 
-const CACHE_NAME = 'pbreport-pwa-v1';
+const CACHE_NAME = 'pbreport-pwa-v2';
 const WIDGET_TAG = 'pbreport-summary';
 const SYNC_TAG = 'pbreport-sync-records';
 const PERIODIC_SYNC_TAG = 'pbreport-periodic-refresh';
@@ -42,7 +42,8 @@ const CORE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icon.svg',
+  '/app-icon.png',
+  '/favicon.ico',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',

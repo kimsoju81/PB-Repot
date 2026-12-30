@@ -21,6 +21,10 @@ import {
   RefreshCw,
   Clock,
   Smartphone,
+  FolderOpen,
+  FolderCheck,
+  HardDrive,
+  ShieldAlert,
 } from 'lucide-react';
 import { AppSettings, UserProfile, AppRules } from '../types';
 import { AGENCY_DATABASE, AgencyItem } from '../data/agencyData';
@@ -32,6 +36,15 @@ import {
   registerPeriodicSync,
   syncWidgetSummary,
 } from '../services/pwaService';
+import {
+  clearDeviceFolderAccess,
+  DeviceFolderStatus,
+  getDeviceFolderStatus,
+  requestDeviceFolderAccess,
+  requestPersistentStoragePermission,
+  saveFallbackFolderLabel,
+  verifyExistingFolderPermission,
+} from '../services/deviceFolderService';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -100,6 +113,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     getPWACapabilityStatus().notificationPermission
   );
+  const [folderStatus, setFolderStatus] = useState<DeviceFolderStatus | null>(null);
+  const [folderFeedback, setFolderFeedback] = useState<string | null>(null);
+  const fallbackFolderInputRef = useRef<HTMLInputElement>(null);
+
+  const refreshFolderStatus = React.useCallback(async () => {
+    const status = await getDeviceFolderStatus();
+    setFolderStatus(status);
+  }, []);
 
   // Sync when userProfile or settings prop updates or modal opens
   React.useEffect(() => {
@@ -116,6 +137,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setActiveTab(initialTab);
     }
   }, [initialTab, isOpen]);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      void refreshFolderStatus();
+    }
+  }, [isOpen, refreshFolderStatus]);
 
   if (!isOpen) return null;
 
@@ -959,6 +986,176 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }`}
                       />
                     </button>
+                  </div>
+                </div>
+
+                {/* 4. Kebenaran Akses Folder & Storan Peranti */}
+                <div className="p-3.5 bg-white rounded-xl border-2 border-[#001B3A]/25 space-y-3">
+                  <div className="flex items-start justify-between gap-2 border-b border-gray-200 pb-2">
+                    <div className="flex items-start gap-2.5">
+                      <div
+                        className={`p-2 rounded-lg shrink-0 ${
+                          folderStatus?.permissionState === 'granted'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {folderStatus?.permissionState === 'granted' ? (
+                          <FolderCheck className="w-5 h-5" />
+                        ) : (
+                          <FolderOpen className="w-5 h-5" />
+                        )}
+                      </div>
+                      <div>
+                        <h4 className="font-black text-[#001B3A] text-xs uppercase">
+                          Kebenaran Akses Folder &amp; Storan Peranti
+                        </h4>
+                        <p className="text-[11px] text-gray-600 mt-0.5 leading-normal">
+                          Berikan kebenaran baca &amp; simpan terus ke folder peranti untuk fail sandaran (.json) dan dokumen (.docx).
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Folder & Storage Permission Status Summary */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                      <span className="font-bold text-gray-500 uppercase block text-[10px]">
+                        Status Folder Peranti
+                      </span>
+                      <span className="font-black text-[#001B3A] block mt-0.5">
+                        {folderStatus?.permissionState === 'granted'
+                          ? `Dibenarkan (${folderStatus.folderName || 'Folder Dipilih'})`
+                          : folderStatus?.permissionState === 'prompt'
+                            ? `Perlu Sahkan (${folderStatus.folderName || 'Folder'})`
+                            : folderStatus?.permissionState === 'denied'
+                              ? 'Akses Ditolak'
+                              : folderStatus?.permissionState === 'unsupported'
+                                ? 'Guna Pemilih Folder Alternatif'
+                                : 'Belum Dipilih'}
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                      <span className="font-bold text-gray-500 uppercase block text-[10px]">
+                        Storan Kekal Peranti
+                      </span>
+                      <span className="font-black text-[#001B3A] block mt-0.5">
+                        {folderStatus?.storagePersisted ? 'Aktif (Dilindungi)' : 'Standard'}
+                        {folderStatus?.storageEstimateMB
+                          ? ` · ${folderStatus.storageEstimateMB.used} / ${folderStatus.storageEstimateMB.quota} MB`
+                          : ''}
+                      </span>
+                    </div>
+                  </div>
+
+                  {folderFeedback && (
+                    <div className="p-2.5 bg-[#001B3A] text-white rounded-lg text-[11px] font-bold flex items-center justify-between gap-2">
+                      <span>{folderFeedback}</span>
+                      <button
+                        type="button"
+                        onClick={() => setFolderFeedback(null)}
+                        className="text-[#FFD700] hover:underline shrink-0 cursor-pointer"
+                      >
+                        Tutup
+                      </button>
+                    </div>
+                  )}
+
+                  {folderStatus?.isInIframe && (
+                    <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-950 flex items-start gap-2">
+                      <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                      <span>
+                        Jika dibuka dalam tetingkap pratonton terbenam atau WebView, pelayar mungkin menyekat pemilih folder terus. Gunakan butang pilih folder alternatif atau buka dalam pelayar penuh / pasang sebagai PWA.
+                      </span>
+                    </div>
+                  )}
+
+                  <input
+                    ref={fallbackFolderInputRef}
+                    type="file"
+                    multiple
+                    {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = e.target.files;
+                      if (files && files.length > 0) {
+                        const rel = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath || '';
+                        const folderName = rel.split('/')[0] || 'Folder Peranti';
+                        saveFallbackFolderLabel(folderName);
+                        setFolderFeedback(
+                          `Akses baca kepada folder "${folderName}" (${files.length} fail dikesan) berjaya dibenarkan.`
+                        );
+                        void refreshFolderStatus();
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await requestDeviceFolderAccess();
+                        setFolderFeedback(res.message);
+                        await refreshFolderStatus();
+                        if (!res.ok && res.requiresFallbackPicker) {
+                          fallbackFolderInputRef.current?.click();
+                        }
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#001B3A] hover:bg-[#002652] text-[#FFD700] font-bold text-xs border border-[#FFD700] shadow-xs transition-colors cursor-pointer"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {folderStatus?.permissionState === 'granted'
+                          ? 'Tukar Folder Peranti'
+                          : 'Beri Akses Folder Peranti'}
+                      </span>
+                    </button>
+
+                    {folderStatus?.permissionState === 'prompt' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await verifyExistingFolderPermission();
+                          setFolderFeedback(res.message);
+                          await refreshFolderStatus();
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+                      >
+                        <FolderCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>Sahkan Kebenaran</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await requestPersistentStoragePermission();
+                        setFolderFeedback(res.message);
+                        await refreshFolderStatus();
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-blue-50 text-[#001B3A] font-bold text-xs border border-[#001B3A]/30 shadow-2xs transition-colors cursor-pointer"
+                    >
+                      <HardDrive className="w-3.5 h-3.5 text-[#001B3A] shrink-0" />
+                      <span>
+                        {folderStatus?.storagePersisted ? 'Storan Kekal Aktif' : 'Beri Akses Storan Kekal'}
+                      </span>
+                    </button>
+
+                    {folderStatus?.folderName && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await clearDeviceFolderAccess();
+                          setFolderFeedback('Sambungan folder peranti telah diputuskan.');
+                          await refreshFolderStatus();
+                        }}
+                        className="px-2.5 py-2 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-red-700 font-bold text-xs border border-gray-200 transition-colors cursor-pointer"
+                      >
+                        Putuskan Folder
+                      </button>
+                    )}
                   </div>
                 </div>
 

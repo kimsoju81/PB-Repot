@@ -14,6 +14,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { LibraryModal } from './components/LibraryModal';
 import { PerpustakaanModule } from './components/PerpustakaanModule';
 import { OnboardingModal } from './components/OnboardingModal';
+import { SplashScreen } from './components/SplashScreen';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { importDataFromJSON, savePolimaPage } from './services/storageService';
 import { registerBackgroundSync, syncWidgetSummary } from './services/pwaService';
@@ -35,6 +36,8 @@ export default function App() {
   const [libraryCategory, setLibraryCategory] = useState<LibraryCategory>('polima');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsModalTab, setSettingsModalTab] = useState<'profil' | 'logo' | 'rules' | 'terms'>('profil');
+  // Splash screen displayed on app launch before onboarding disclaimer
+  const [showSplash, setShowSplash] = useState(true);
   // Onboarding Disclaimer modal is mandatory every time user opens PBreport
   const [hasAcceptedOnboarding, setHasAcceptedOnboarding] = useState(false);
   const [pwaNotice, setPwaNotice] = useState<string | null>(null);
@@ -424,9 +427,17 @@ export default function App() {
         initialTab={settingsModalTab}
       />
 
+      {/* Splash Screen Permulaan Aplikasi */}
+      {showSplash && (
+        <SplashScreen
+          onFinish={() => setShowSplash(false)}
+          agencyShort={settings.agencyName}
+        />
+      )}
+
       {/* Onboarding Disclaimer Modal - Wajib dipaparkan setiap kali membuka PBreport */}
       <OnboardingModal
-        isOpen={!hasAcceptedOnboarding}
+        isOpen={!showSplash && !hasAcceptedOnboarding}
         onConfirm={() => setHasAcceptedOnboarding(true)}
       />
     </div>

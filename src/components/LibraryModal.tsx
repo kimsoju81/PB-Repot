@@ -13,6 +13,8 @@ import {
   Eye,
   CheckCircle2,
   Trash2,
+  FolderOpen,
+  FolderCheck,
 } from 'lucide-react';
 import {
   LibraryCategory,
@@ -35,8 +37,18 @@ import {
   deleteSavedPolice,
   deleteSavedStationDiary,
   exportAllDataAsJSON,
+  buildBackupJsonExport,
   importDataFromJSON,
 } from '../services/storageService';
+import {
+  DeviceFolderStatus,
+  FolderJsonFileEntry,
+  getDeviceFolderStatus,
+  listJsonFilesInPermittedFolder,
+  requestDeviceFolderAccess,
+  saveBlobToPermittedFolder,
+  saveFallbackFolderLabel,
+} from '../services/deviceFolderService';
 import { ShieldLogo } from './ShieldLogo';
 import { PdrmWatermark } from './PdrmWatermark';
 import { getLinesFromText } from '../utils/textUtils';
@@ -202,6 +214,10 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
   const [policeList, setPoliceList] = useState<SavedPoliceItem[]>([]);
   const [diaryList, setDiaryList] = useState<SavedStationDiaryItem[]>([]);
   const [notification, setNotification] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [folderStatus, setFolderStatus] = useState<DeviceFolderStatus | null>(null);
+  const [folderFiles, setFolderFiles] = useState<FolderJsonFileEntry[]>([]);
+  const [showFolderPanel, setShowFolderPanel] = useState(false);
+  const fallbackDirInputRef = React.useRef<HTMLInputElement>(null);
 
   // Refresh data from storage
   const loadData = () => {
@@ -211,8 +227,20 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
     setDiaryList(getSavedStationDiary());
   };
 
+  const refreshFolderInfo = async () => {
+    const status = await getDeviceFolderStatus();
+    setFolderStatus(status);
+    if (status.permissionState === 'granted' && status.supported) {
+      const listed = await listJsonFilesInPermittedFolder();
+      if (listed.ok) {
+        setFolderFiles(listed.files);
+      }
+    }
+  };
+
   useEffect(() => {
     loadData();
+    void refreshFolderInfo();
   }, []);
 
   const showNotice = (text: string, isError = false) => {
@@ -242,6 +270,33 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
   const handleExportClick = () => {
     exportAllDataAsJSON(settings.agencyName || 'UTeM');
     showNotice('Fail sandaran .json berjaya dieksport ke peranti anda.');
+  };
+
+  const handleGrantFolderAccess = async () => {
+    const res = await requestDeviceFolderAccess();
+    if (res.ok) {
+      showNotice(res.message);
+      await refreshFolderInfo();
+      setShowFolderPanel(true);
+    } else if (res.requiresFallbackPicker) {
+      showNotice(res.message, true);
+      fallbackDirInputRef.current?.click();
+    } else {
+      showNotice(res.message, true);
+    }
+  };
+
+  const handleSaveBackupToFolder = async () => {
+    const { filename, jsonStr } = buildBackupJsonExport(settings.agencyName || 'UTeM', true);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const res = await saveBlobToPermittedFolder(blob, filename, true);
+    if (res.ok) {
+      showNotice(res.message);
+      await refreshFolderInfo();
+    } else {
+      exportAllDataAsJSON(settings.agencyName || 'UTeM');
+      showNotice(`${res.message} Fail dimuat turun ke peranti secara standard.`);
+    }
   };
 
   const handlePrintDocument = (orientation: 'portrait' | 'landscape', paperSize: 'A4' | 'A6' = 'A4') => {
@@ -338,13 +393,45 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
           {/* Backup / Export Tools (.json offline & checksum integrity) */}
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={handleExportClick}
+              onClick={handleGrantFolderAccess}
               type="button"
-              title="Muat turun salinan sandaran fail .json ke peranti"
+              title="Beri kebenaran akses folder peranti untuk baca & simpan fail sandaran"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-xs transition-colors shadow-xs cursor-pointer border ${
+                folderStatus?.permissionState === 'granted'
+                  ? 'bg-emerald-600 text-white border-emerald-400 hover:bg-emerald-700'
+                  : 'bg-white/15 text-white border-white/25 hover:bg-white/25'
+              }`}
+            >
+              {folderStatus?.permissionState === 'granted' ? (
+                <FolderCheck className="w-3.5 h-3.5 text-[#FFD700] shrink-0" />
+              ) : (
+                <FolderOpen className="w-3.5 h-3.5 text-[#FFD700] shrink-0" />
+              )}
+              <span>
+                {folderStatus?.permissionState === 'granted' && folderStatus.folderName
+                  ? `Folder: ${folderStatus.folderName}`
+                  : 'Beri Akses Folder'}
+              </span>
+            </button>
+
+            <button
+              onClick={handleSaveBackupToFolder}
+              type="button"
+              title="Simpan salinan sandaran .json terus ke folder peranti"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFD700] text-[#001B3A] font-black text-xs hover:bg-[#e6c200] transition-colors shadow-xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
-              <span>Eksport ke Peranti</span>
+              <span>Simpan ke Folder</span>
+            </button>
+
+            <button
+              onClick={handleExportClick}
+              type="button"
+              title="Muat turun salinan sandaran fail .json ke peranti"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 text-white font-bold text-xs hover:bg-white/25 transition-colors cursor-pointer border border-white/20"
+            >
+              <Download className="w-3.5 h-3.5 text-[#FFD700] shrink-0" />
+              <span>Muat Turun .json</span>
             </button>
 
             <label
@@ -360,6 +447,39 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
                 className="hidden"
               />
             </label>
+
+            <input
+              ref={fallbackDirInputRef}
+              type="file"
+              multiple
+              {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+              className="hidden"
+              onChange={(e) => {
+                const selected = Array.from(e.target.files || []) as Array<
+                  File & { webkitRelativePath?: string }
+                >;
+                if (selected.length > 0) {
+                  const folderName = (selected[0].webkitRelativePath || '').split('/')[0] || 'Folder Peranti';
+                  saveFallbackFolderLabel(folderName);
+                  const jsonFiles: FolderJsonFileEntry[] = selected
+                    .filter((f) => f.name.toLowerCase().endsWith('.json'))
+                    .sort((a, b) => b.lastModified - a.lastModified)
+                    .map((f) => ({
+                      name: f.name,
+                      size: f.size,
+                      lastModified: f.lastModified,
+                      readText: () => f.text(),
+                    }));
+                  setFolderFiles(jsonFiles);
+                  setShowFolderPanel(true);
+                  void refreshFolderInfo();
+                  showNotice(
+                    `Folder "${folderName}" dibenarkan (${jsonFiles.length} fail sandaran .json ditemui).`
+                  );
+                }
+                e.target.value = '';
+              }}
+            />
           </div>
         </div>
       </header>
@@ -380,6 +500,59 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
         >
           <CheckCircle2 className="w-4 h-4" />
           <span>{notification.text}</span>
+        </div>
+      )}
+
+      {showFolderPanel && folderFiles.length > 0 && (
+        <div className="no-print bg-blue-50 border-b border-blue-200 px-4 py-3">
+          <div className="max-w-5xl mx-auto space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-black text-[#001B3A]">
+                <FolderCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Fail Sandaran Dalam Folder {folderStatus?.folderName ? `"${folderStatus.folderName}"` : 'Peranti'} ({folderFiles.length})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFolderPanel(false)}
+                className="text-xs font-bold text-[#001B3A] hover:underline cursor-pointer"
+              >
+                Tutup Senarai
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto">
+              {folderFiles.map((file) => (
+                <div
+                  key={`${file.name}-${file.lastModified}`}
+                  className="bg-white rounded-lg border border-blue-200 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#001B3A] truncate">{file.name}</div>
+                    <div className="text-[11px] text-gray-500">
+                      {new Date(file.lastModified).toLocaleString('ms-MY')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const text = await file.readText();
+                      const res = importDataFromJSON(text);
+                      if (res.success) {
+                        loadData();
+                        showNotice(res.message || `Sandaran "${file.name}" berjaya dipulihkan.`);
+                      } else {
+                        showNotice(res.message || 'Gagal memulihkan fail sandaran.', true);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-md bg-[#001B3A] text-[#FFD700] font-bold hover:bg-[#002652] shrink-0 cursor-pointer"
+                  >
+                    Pulihkan
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

@@ -30,8 +30,8 @@
     }
   },
   "orientation": "any",
-  "theme_color": "#001B3A",
-  "background_color": "#FFFFFF",
+  "theme_color": "#070E1A",
+  "background_color": "#070E1A",
   "categories": [
     "productivity",
     "utilities",
@@ -100,12 +100,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "screenshots": [
