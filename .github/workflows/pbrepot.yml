@@ -1,0 +1,389 @@
+name: Bina PB Repot TWA APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v5
+
+      - name: Sediakan Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Sediakan Java JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Pasang Android Command-line Tools & SDK
+        run: |
+          set -e
+          ANDROID_SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+          unzip -q cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+          rm -f cmdline-tools.zip
+          if [ -d "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" ]; then
+            rm -rf "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+            mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          fi
+          chmod -R +x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin"
+          (printf 'y\n%.0s' {1..50}) | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          (printf 'y\n%.0s' {1..50}) | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Jana Keystore Tandatangan APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          # Gunakan GitHub Secrets jika ada, atau jana kata laluan rawak selamat secara automatik
+          FINAL_STORE_PASS="${KEYSTORE_PASS:-$(openssl rand -hex 16)}"
+          FINAL_KEY_PASS="${KEY_PASS:-$FINAL_STORE_PASS}"
+
+          # Sembunyikan nilai kata laluan daripada paparan log GitHub Actions
+          echo "::add-mask::$FINAL_STORE_PASS"
+          echo "::add-mask::$FINAL_KEY_PASS"
+
+          echo "FINAL_STORE_PASS=$FINAL_STORE_PASS" >> "$GITHUB_ENV"
+          echo "FINAL_KEY_PASS=$FINAL_KEY_PASS" >> "$GITHUB_ENV"
+
+          keytool -genkeypair -noprompt \
+            -keystore "$GITHUB_WORKSPACE/android.keystore" \
+            -alias pbrepotkey \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$FINAL_STORE_PASS" \
+            -keypass "$FINAL_KEY_PASS" \
+            -dname "CN=PB Repot, OU=Development, O=PB Repot, L=Melaka, ST=Melaka, C=MY"
+
+      - name: Bina Projek Android & APK
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/twa-project/app/src/main/java/org/pbrepot/app" \
+                   "$GITHUB_WORKSPACE/twa-project/app/src/main/res/values" \
+                   "$GITHUB_WORKSPACE/twa-project/app/src/main/res/drawable"
+          cd "$GITHUB_WORKSPACE/twa-project"
+          export ANDROID_HOME="$HOME/android-sdk"
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > local.properties
+          printf "rootProject.name = 'PBRepotTWA'\ninclude ':app'\n" > settings.gradle
+
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.1.4'
+              }
+          }
+
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'org.pbrepot.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "org.pbrepot.app"
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0.0"
+              }
+
+              signingConfigs {
+                  release {
+                      storeFile file("${System.getenv('GITHUB_WORKSPACE')}/android.keystore")
+                      storePassword System.getenv('FINAL_STORE_PASS')
+                      keyAlias "pbrepotkey"
+                      keyPassword System.getenv('FINAL_KEY_PASS')
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+          # Sediakan warna, strings dan tema Splash Screen
+          cat << 'EOF' > app/src/main/res/values/colors.xml
+          <resources>
+              <color name="splash_bg">#001F3F</color>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">PB Repot</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/styles.xml
+          <resources>
+              <style name="SplashTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+                  <item name="android:windowBackground">@drawable/splash_screen</item>
+                  <item name="android:statusBarColor">@color/splash_bg</item>
+                  <item name="android:navigationBarColor">@color/splash_bg</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/splash_screen.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/splash_bg" />
+              <item>
+                  <bitmap
+                      android:gravity="center"
+                      android:src="@drawable/splash_logo" />
+              </item>
+          </layer-list>
+          EOF
+
+          # 1. Cari fail pwa-192x192.png untuk ikon aplikasi
+          ICON_SRC=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name "pwa-192x192.png" -print -quit)
+          if [ -n "$ICON_SRC" ] && [ -f "$ICON_SRC" ]; then
+            echo "Menggunakan ikon repositori: $ICON_SRC"
+            for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p "app/src/main/res/$folder"
+              cp "$ICON_SRC" "app/src/main/res/$folder/ic_launcher.png"
+              cp "$ICON_SRC" "app/src/main/res/$folder/ic_launcher_round.png"
+            done
+          else
+            echo "Amaran: pwa-192x192.png tidak ditemui, menjana ikon lalai..."
+            node -e '
+              const fs = require("fs");
+              const path = require("path");
+              const zlib = require("zlib");
+
+              function crc32(buf) {
+                let c = 0xffffffff;
+                for (let i = 0; i < buf.length; i++) {
+                  c ^= buf[i];
+                  for (let k = 0; k < 8; k++) {
+                    c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+                  }
+                }
+                return (c ^ 0xffffffff) >>> 0;
+              }
+
+              function chunk(type, data) {
+                const len = Buffer.alloc(4);
+                len.writeUInt32BE(data.length, 0);
+                const typeBuf = Buffer.from(type, "ascii");
+                const crcBuf = Buffer.alloc(4);
+                crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+                return Buffer.concat([len, typeBuf, data, crcBuf]);
+              }
+
+              function makePBRepotPng(size) {
+                const raw = Buffer.alloc(size * (1 + size * 4));
+                for (let y = 0; y < size; y++) {
+                  const rowStart = y * (1 + size * 4);
+                  raw[rowStart] = 0;
+                  for (let x = 0; x < size; x++) {
+                    const px = rowStart + 1 + x * 4;
+                    raw[px] = 0;
+                    raw[px + 1] = 31;
+                    raw[px + 2] = 63;
+                    raw[px + 3] = 255;
+                  }
+                }
+                const ihdr = Buffer.alloc(13);
+                ihdr.writeUInt32BE(size, 0);
+                ihdr.writeUInt32BE(size, 4);
+                ihdr[8] = 8;
+                ihdr[9] = 6;
+                ihdr[10] = 0;
+                ihdr[11] = 0;
+                ihdr[12] = 0;
+                return Buffer.concat([
+                  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+                  chunk("IHDR", ihdr),
+                  chunk("IDAT", zlib.deflateSync(raw)),
+                  chunk("IEND", Buffer.alloc(0))
+                ]);
+              }
+
+              const sizes = {
+                "mipmap-mdpi": 48,
+                "mipmap-hdpi": 72,
+                "mipmap-xhdpi": 96,
+                "mipmap-xxhdpi": 144,
+                "mipmap-xxxhdpi": 192
+              };
+
+              for (const [folder, sz] of Object.entries(sizes)) {
+                const dir = path.join("app/src/main/res", folder);
+                fs.mkdirSync(dir, { recursive: true });
+                const png = makePBRepotPng(sz);
+                fs.writeFileSync(path.join(dir, "ic_launcher.png"), png);
+                fs.writeFileSync(path.join(dir, "ic_launcher_round.png"), png);
+              }
+            '
+          fi
+
+          # 2. Cari fail pwa-512x512.png untuk Splash Screen
+          SPLASH_SRC=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name "pwa-512x512.png" -print -quit)
+          if [ -n "$SPLASH_SRC" ] && [ -f "$SPLASH_SRC" ]; then
+            echo "Menggunakan logo splash screen repositori: $SPLASH_SRC"
+            cp "$SPLASH_SRC" "app/src/main/res/drawable/splash_logo.png"
+          else
+            echo "Amaran: pwa-512x512.png tidak ditemui, menggunakan ikon lalai untuk splash screen..."
+            cp "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" "app/src/main/res/drawable/splash_logo.png"
+          fi
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <application
+                  android:allowBackup="true"
+                  android:hardwareAccelerated="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@style/SplashTheme">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:hardwareAccelerated="true"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/org/pbrepot/app/MainActivity.java
+          package org.pbrepot.app;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.webkit.CookieManager;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView webView;
+              private static final String TARGET_URL = "https://pbrepot.ai.studio/";
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.parseColor("#001F3F"));
+                  webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
+                  CookieManager cookieManager = CookieManager.getInstance();
+                  cookieManager.setAcceptCookie(true);
+                  cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
+                  settings.setAllowFileAccess(true);
+                  settings.setAllowContentAccess(true);
+                  settings.setLoadWithOverviewMode(true);
+                  settings.setUseWideViewPort(true);
+                  settings.setSupportZoom(false);
+                  settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                  settings.setUserAgentString(
+                      "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                  );
+
+                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          view.loadUrl(request.getUrl().toString());
+                          return true;
+                      }
+
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          view.setBackgroundColor(Color.WHITE);
+                      }
+                  });
+
+                  setContentView(webView);
+                  webView.loadUrl(TARGET_URL);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+          }
+          EOF
+
+          rm -rf /opt/gradle/gradle-8.4 gradle.zip
+          mkdir -p /opt/gradle
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.4-bin.zip -o gradle.zip
+          unzip -q gradle.zip -d /opt/gradle
+          rm -f gradle.zip
+          chmod +x /opt/gradle/gradle-8.4/bin/gradle
+          /opt/gradle/gradle-8.4/bin/gradle assembleRelease --no-daemon
+
+      - name: Muat Naik Fail APK sebagai Artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: PBRepot-Android-APK
+          path: twa-project/**/*.apk
