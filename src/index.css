@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+/* =========================================================================
+   TOKEN TIPOGRAFI SERAGAM GLOBAL (Tailwind v4 @theme)
+   Menyelaraskan semua saiz text-xs hingga text-xl (termasuk varian responsif sm:/md:)
+   merentasi semua modul, panel, butang, tab, penerangan & layer.
+   ========================================================================= */
+@theme {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.45;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.38;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.32;
+}
+
+@layer base {
+  html {
+    --pb-px-boost: 0px;
+    font-size: 16px;
+  }
+
+  /* Skala Teks Global Butang A+ (+1 hingga +4) untuk setiap modul, layer & butang */
+  html[data-font-scale="1"] {
+    --pb-px-boost: 1.5px;
+    font-size: 17.5px;
+  }
+  html[data-font-scale="2"] {
+    --pb-px-boost: 3px;
+    font-size: 19px;
+  }
+  html[data-font-scale="3"] {
+    --pb-px-boost: 4.5px;
+    font-size: 20.5px;
+  }
+  html[data-font-scale="4"] {
+    --pb-px-boost: 6px;
+    font-size: 22px;
+  }
+
+  html, body {
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    background-color: #FFFFFF;
+    color: #000000;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Saiz fon input & teks seragam dan selesa dibaca (turut mengembang mengikut butang A+) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 1.0625rem !important; /* 17px */
+    line-height: 1.65rem !important;
+  }
+}
+
+/* =========================================================================
+   PENYERAGAMAN TEKS BERUNIT PIXEL TERSUAI (Arbitrary text-[...px])
+   Memastikan tiada lencana, penerangan, tab atau butang yang terlalu kecil (9px–11px)
+   dan kesemuanya mengembang serentak dengan butang A+ (+1 hingga +4).
+   ========================================================================= */
+
+/* 1. Teks Mikro / Lencana / Keterangan Ringkas (dahulu 9px–11px) -> 13px (0.8125rem) */
+.text-\[9px\],
+.text-\[9\.5px\],
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.8125rem !important;
+  line-height: 1.38 !important;
+}
+
+/* 2. Penerangan / Label Sekunder (dahulu 12px–13px) -> 14px (0.875rem) */
+.text-\[12px\],
+.text-\[12\.5px\],
+.text-\[13px\] {
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
+}
+
+/* 3. Teks Utama Panel / Dialog / Tab / Butang (dahulu 14px–15px) -> 15px (0.9375rem) */
+.text-\[14px\],
+.text-\[14\.5px\],
+.text-\[15px\] {
+  font-size: 0.9375rem !important;
+  line-height: 1.5 !important;
+}
+
+/* 4. Tajuk Kad / Butang Utama (dahulu 15.5px–16.5px) -> 16px (1rem) */
+.text-\[15\.5px\],
+.text-\[16px\],
+.text-\[16\.5px\] {
+  font-size: 1rem !important;
+  line-height: 1.45 !important;
+}
+
+/* 5. Tajuk Seksyen / Header Modul & Modal -> 18px–20px */
+.text-\[17px\],
+.text-\[18px\] {
+  font-size: 1.125rem !important;
+  line-height: 1.38 !important;
+}
+
+.text-\[19px\] {
+  font-size: 1.25rem !important;
+  line-height: 1.32 !important;
+}
+
+/* Seragamkan butang & tab supaya sekurang-kurangnya 14.5px dan selesa ditekan */
+button.text-xs,
+button.text-\[11px\],
+button.text-\[12px\],
+button.text-\[13px\],
+label.cursor-pointer.text-xs,
+[role="tab"] {
+  font-size: 0.90625rem !important;
+  line-height: 1.35 !important;
+}
+
+/* Kekalkan perkadaran dokumen rasmi A4/A6 di dalam .print-area (dan masih mengikut skala A+ di skrin) */
+.print-area .text-\[10px\] {
+  font-size: calc(10px + var(--pb-px-boost)) !important;
+  line-height: 1.35 !important;
+}
+.print-area .text-\[11px\] {
+  font-size: calc(11px + var(--pb-px-boost)) !important;
+  line-height: 1.38 !important;
+}
+.print-area .text-\[12px\],
+.print-area .text-xs {
+  font-size: calc(12px + var(--pb-px-boost)) !important;
+  line-height: 1.45 !important;
+}
+.print-area .text-\[12\.5px\] {
+  font-size: calc(12.5px + var(--pb-px-boost)) !important;
+  line-height: 1.5 !important;
+}
+.print-area .text-\[13px\] {
+  font-size: calc(13px + var(--pb-px-boost)) !important;
+  line-height: 1.45 !important;
+}
+.print-area .text-\[14px\],
+.print-area .text-sm {
+  font-size: calc(14px + var(--pb-px-boost)) !important;
+  line-height: 1.5 !important;
+}
+.print-area .text-\[15px\] {
+  font-size: calc(15px + var(--pb-px-boost)) !important;
+  line-height: 1.45 !important;
+}
+.print-area .text-base {
+  font-size: calc(16px + var(--pb-px-boost)) !important;
+  line-height: 1.4 !important;
+}
+
+/* Custom styling for official documents and printing */
+@media print {
+  html {
+    --pb-px-boost: 0px !important;
+    font-size: 16px !important;
+  }
+
+  /* Hide all UI elements, navigation, buttons, toasts */
+  .no-print,
+  nav,
+  header.app-header,
+  .action-bar,
+  .print-hide,
+  button {
+    display: none !important;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  .print-preview-overlay {
+    position: static !important;
+    inset: auto !important;
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    display: block !important;
+  }
+
+  .print-preview-scroll {
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+  }
+
+  .print-preview-sheet {
+    transform: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .print-wrapper,
+  .print-scroll-container,
+  .overflow-x-auto {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .print-area {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  /* Force borders and colors to print accurately */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  @page {
+    margin: 8mm;
+    size: auto;
+  }
+}

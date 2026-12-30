@@ -1,0 +1,8 @@
+{
+  "name": "PB Repot",
+  "description": "Aplikasi pengurusan rekod dan dokumen rasmi Polis Bantuan merangkumi Buku Poket Polima, Laporan Formal, Repot Polis Bantuan, dan Buku Station Diary.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

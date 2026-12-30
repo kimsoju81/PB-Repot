@@ -1,0 +1,68 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    {
+      "type": "Container",
+      "style": "emphasis",
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "${title}",
+          "weight": "Bolder",
+          "size": "Medium",
+          "wrap": true
+        },
+        {
+          "type": "TextBlock",
+          "text": "${subtitle}",
+          "spacing": "None",
+          "isSubtle": true,
+          "size": "Small",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        {
+          "title": "Buku Poket Polima:",
+          "value": "${polimaCount} muka surat A6"
+        },
+        {
+          "title": "Laporan Formal:",
+          "value": "${formalCount} set A4"
+        },
+        {
+          "title": "Repot Polis:",
+          "value": "${policeCount} set A4"
+        },
+        {
+          "title": "Station Diary:",
+          "value": "${diaryCount} muka surat A4"
+        }
+      ]
+    },
+    {
+      "type": "TextBlock",
+      "text": "Kemaskini terakhir: ${updatedAt}",
+      "size": "Small",
+      "isSubtle": true,
+      "wrap": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.OpenUrl",
+      "title": "Buka Polima",
+      "url": "/?module=polima"
+    },
+    {
+      "type": "Action.Execute",
+      "title": "Muat Semula",
+      "verb": "refresh-widget"
+    }
+  ]
+}

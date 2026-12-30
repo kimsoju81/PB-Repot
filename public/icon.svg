@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#001B3A"/>
+  <path d="M256 64 L408 118 V246 C408 348 342 418 256 452 C170 418 104 348 104 246 V118 Z" fill="#002855" stroke="#FFD700" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M256 100 L374 142 V242 C374 322 322 378 256 408 C190 378 138 322 138 242 V142 Z" fill="#001B3A" stroke="#FFD700" stroke-width="6" stroke-opacity="0.7"/>
+  <polygon points="256,144 272,192 322,192 282,222 296,270 256,240 216,270 230,222 190,192 240,192" fill="#FFD700"/>
+  <rect x="160" y="294" width="192" height="44" rx="22" fill="#FFD700"/>
+  <text x="256" y="324" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="26" fill="#001B3A">PB UTeM</text>
+</svg>

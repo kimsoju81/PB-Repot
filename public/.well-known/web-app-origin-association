@@ -1,0 +1,20 @@
+{
+  "web_apps": [
+    {
+      "web_app_identity": "https://pbrepot.ai.studio/",
+      "scope": "/"
+    },
+    {
+      "web_app_identity": "https://pejabat.org/",
+      "scope": "/"
+    },
+    {
+      "web_app_identity": "https://ais-pre-6x3uoezlubhw7mv6i344z7-771945971971.asia-east1.run.app/",
+      "scope": "/"
+    },
+    {
+      "web_app_identity": "https://ais-dev-6x3uoezlubhw7mv6i344z7-771945971971.asia-east1.run.app/",
+      "scope": "/"
+    }
+  ]
+}
